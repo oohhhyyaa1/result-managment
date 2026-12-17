@@ -1,0 +1,16 @@
+# Build output: binaries belong on the Releases page, not in git
+/build/
+*.exe
+*.o
+*.obj
+
+# Data created by running the program (student records and account hashes)
+students.dat
+system_config.dat
+system_log.txt
+backup_*.dat
+students_backup.dat
+students_report_*.csv
+result_*.txt
+print_result.txt
+*.tmp

@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.20)
+project(srms VERSION 5.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+include(FetchContent)
+set(FTXUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(ftxui
+  GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
+  GIT_TAG f921fad208912747c17d129a8ef75ec7624b6eec  # v7.0.3
+)
+FetchContent_MakeAvailable(ftxui)
+
+add_library(srms_lib src/core.cpp src/sha256.cpp src/ui.cpp)
+target_include_directories(srms_lib PUBLIC src)
+target_compile_definitions(srms_lib PRIVATE SRMS_VERSION="${PROJECT_VERSION}")
+target_link_libraries(srms_lib PUBLIC ftxui::component ftxui::dom ftxui::screen)
+if(MSVC)
+  target_compile_options(srms_lib PUBLIC /utf-8)
+  target_compile_definitions(srms_lib PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+  target_compile_options(srms_lib PRIVATE -Wall -Wextra)
+endif()
+
+add_executable(srms src/main.cpp)
+target_compile_definitions(srms PRIVATE SRMS_VERSION="${PROJECT_VERSION}")
+target_link_libraries(srms PRIVATE srms_lib)
+# Release downloads must run on a machine without the compiler's DLLs.
+if(MINGW)
+  target_link_options(srms PRIVATE -static)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(srms_tests tests/tests.cpp)
+  target_link_libraries(srms_tests PRIVATE srms_lib)
+  if(MINGW)
+    target_link_options(srms_tests PRIVATE -static)
+  endif()
+  add_test(NAME srms_tests COMMAND srms_tests)
+endif()

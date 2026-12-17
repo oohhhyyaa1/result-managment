@@ -1,0 +1,68 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+          - os: ubuntu-22.04
+            name: linux-x64
+          - os: macos-latest
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/Release/srms.exe, README.md -DestinationPath srms-${{ matrix.name }}.zip
+      - name: Package (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          cp README.md build/
+          tar -czf srms-${{ matrix.name }}.tar.gz -C build srms README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: srms-${{ matrix.name }}
+          path: srms-${{ matrix.name }}.*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum srms-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file ../docs/release-notes.md
