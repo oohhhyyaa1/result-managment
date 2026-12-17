@@ -55,8 +55,8 @@ ctest --test-dir build -C Release --output-on-failure
 Update the version in `CMakeLists.txt` and `docs/release-notes.md`, then push a tag:
 
 ```sh
-git tag v5.0.0
-git push origin v5.0.0
+git tag v0.0.5
+git push origin v0.0.5
 ```
 
 GitHub Actions builds and tests all three platforms and publishes the release.
